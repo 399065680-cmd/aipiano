@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>音乐转简谱 - 本地交互页</title>
+  <style>
+    :root {
+      --bg: #f4f7ff;
+      --text: #1f2937;
+      --muted: #5b6472;
+      --card: #ffffff;
+      --border: #dbe2ee;
+      --field: #d1d5db;
+      --primary: #3b82f6;
+    }
+    body.dark {
+      --bg: #0b1220;
+      --text: #e5e7eb;
+      --muted: #93a3b8;
+      --card: #111827;
+      --border: #243044;
+      --field: #334155;
+      --primary: #60a5fa;
+    }
+    body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); transition: .2s; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 22px; }
+    h1 { margin: 0 0 6px; }
+    .hint { color: var(--muted); margin: 0 0 12px; }
+    .status { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .badge { border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 600; background: #e5e7eb; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .toolbar button { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .layout { display: grid; grid-template-columns: 370px 1fr; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 6px 20px rgba(17,24,39,0.06); }
+    .card h2 { margin: 0 0 10px; font-size: 18px; }
+    input[type="url"], input[type="text"], input[type="file"], textarea {
+      width: 100%; box-sizing: border-box; border: 1px solid var(--field); border-radius: 8px; padding: 10px; margin: 6px 0 8px; background: var(--card); color: var(--text);
+    }
+    button { border: 1px solid var(--primary); background: var(--primary); color: #fff; border-radius: 8px; padding: 9px 14px; cursor: pointer; font-weight: 600; margin-right: 8px; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .inline { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    #meta { white-space: pre-wrap; background: color-mix(in srgb, var(--card) 85%, #f8fafc 15%); border: 1px solid var(--border); border-radius: 6px; padding: 8px; min-height: 100px; }
+    #svgWrap { border: 1px dashed var(--border); border-radius: 8px; padding: 10px; overflow-x: auto; background: color-mix(in srgb, var(--card) 90%, #ffffff 10%); }
+    .field-title { font-size: 13px; color: var(--muted); }
+    .guide {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 10;
+    }
+    .guide.show { display: flex; }
+    .guide-card {
+      width: min(680px, 92vw); background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .wave { height: 30px; display: flex; align-items: end; gap: 3px; margin: 8px 0; }
+    .wave i { width: 5px; background: var(--primary); border-radius: 3px; animation: w 1s ease-in-out infinite; }
+    .wave i:nth-child(2) { animation-delay: .1s; } .wave i:nth-child(3) { animation-delay: .2s; } .wave i:nth-child(4) { animation-delay: .3s; }
+    .wave i:nth-child(5) { animation-delay: .4s; } .wave i:nth-child(6) { animation-delay: .5s; } .wave i:nth-child(7) { animation-delay: .6s; }
+    @keyframes w { 0%,100% { height: 6px; } 50% { height: 28px; } }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>音乐转简谱（可双击打开）</h1>
+    <p class="hint">这个页面可直接双击打开。若后端已启动，可连接 API 真正转写；未启动时也可看模拟交互。</p>
+    <div class="toolbar">
+      <button id="themeBtn">切换深色主题</button>
+      <button id="guideBtn">新手引导</button>
+      <button id="offlineBtn">离线演示：关闭</button>
+    </div>
+    <div class="status">
+      <span id="statusBadge" class="badge">空闲中</span>
+      <span id="statusText">等待输入</span>
+    </div>
+
+    <section class="layout">
+      <aside>
+        <section class="card">
+          <h2>后端地址</h2>
+          <input id="baseUrlInput" type="text" value="http://127.0.0.1:8000" />
+          <button id="checkBtn">检测连接</button>
+        </section>
+
+        <section class="card">
+          <h2>文件上传</h2>
+          <input id="fileInput" type="file" accept="audio/*,video/*" />
+          <label class="inline"><input id="denoiseInput" type="checkbox" /> 降噪预处理</label>
+          <button id="uploadBtn">开始转写</button>
+        </section>
+
+        <section class="card">
+          <h2>视频链接</h2>
+          <input id="urlInput" type="url" placeholder="https://www.youtube.com/watch?v=..." />
+          <button id="urlBtn">链接转写</button>
+        </section>
+
+        <section class="card">
+          <h2>实时录音</h2>
+          <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="row">
+            <button id="startRecBtn">开始录音</button>
+            <button id="stopRecBtn" disabled>停止并识别</button>
+          </div>
+        </section>
+      </aside>
+
+      <section>
+        <section class="card">
+          <h2>识别结果</h2>
+          <pre id="meta"></pre>
+          <label class="field-title">简谱文本</label>
+          <textarea id="jianpuText" rows="6" readonly></textarea>
+          <label class="field-title">简谱预览</label>
+          <div id="svgWrap"></div>
+          <p class="hint">后端不可达时，会显示模拟结果，便于你先体验界面交互。</p>
+        </section>
+      </section>
+    </section>
+  </main>
+  <div id="guideModal" class="guide">
+    <div class="guide-card">
+      <h3 id="guideTitle">新手引导</h3>
+      <p id="guideText" class="hint"></p>
+      <div class="row">
+        <button id="guidePrevBtn">上一步</button>
+        <button id="guideNextBtn">下一步</button>
+        <button id="guideCloseBtn">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const denoiseInput = document.getElementById("denoiseInput");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const urlInput = document.getElementById("urlInput");
+    const urlBtn = document.getElementById("urlBtn");
+    const startRecBtn = document.getElementById("startRecBtn");
+    const stopRecBtn = document.getElementById("stopRecBtn");
+    const meta = document.getElementById("meta");
+    const jianpuText = document.getElementById("jianpuText");
+    const svgWrap = document.getElementById("svgWrap");
+    const baseUrlInput = document.getElementById("baseUrlInput");
+    const checkBtn = document.getElementById("checkBtn");
+    const statusBadge = document.getElementById("statusBadge");
+    const statusText = document.getElementById("statusText");
+    const themeBtn = document.getElementById("themeBtn");
+    const guideBtn = document.getElementById("guideBtn");
+    const offlineBtn = document.getElementById("offlineBtn");
+    const guideModal = document.getElementById("guideModal");
+    const guideTitle = document.getElementById("guideTitle");
+    const guideText = document.getElementById("guideText");
+    const guidePrevBtn = document.getElementById("guidePrevBtn");
+    const guideNextBtn = document.getElementById("guideNextBtn");
+    const guideCloseBtn = document.getElementById("guideCloseBtn");
+
+    let mediaRecorder = null;
+    let ws = null;
+    let offlineOnly = false;
+    let guideStep = 0;
+    const guideSteps = [
+      { t: "第 1 步：检测连接", d: "先点“检测连接”，如果成功就是在线转写；失败也没关系，可用离线演示。" },
+      { t: "第 2 步：选择输入方式", d: "你可以上传文件、输入视频链接，或使用实时录音按钮。" },
+      { t: "第 3 步：查看结果", d: "右侧会显示 BPM、调性、简谱文本和 SVG 预览。可继续反复测试。" },
+      { t: "第 4 步：演示模式", d: "开启“离线演示”后，无需后端，适合给他人演示 UI 交互流程。" }
+    ];
+
+    function setStatus(type, text) {
+      statusBadge.textContent = type;
+      statusText.textContent = text;
+      statusBadge.style.background = type === "成功" ? "#dcfce7" : type === "失败" ? "#fee2e2" : type === "处理中" ? "#dbeafe" : "#e5e7eb";
+    }
+
+    function baseUrl() {
+      return baseUrlInput.value.trim().replace(/\/$/, "");
+    }
+
+    function wsUrl() {
+      const u = new URL(baseUrl());
+      const protocol = u.protocol === "https:" ? "wss:" : "ws:";
+      return `${protocol}//${u.host}/ws/realtime`;
+    }
+
+    function render(data) {
+      meta.textContent = JSON.stringify({
+        bpm: data.bpm,
+        key_signature: data.key_signature,
+        note_count: data.note_count,
+        source: data.source || "unknown",
+        warnings: data.warnings || []
+      }, null, 2);
+      jianpuText.value = data.jianpu_text || "";
+      svgWrap.innerHTML = data.svg || "";
+    }
+
+    function mockResult(source = "mock") {
+      return {
+        bpm: 96,
+        key_signature: "C major",
+        note_count: 8,
+        source,
+        warnings: ["当前为模拟结果（后端未连接）"],
+        jianpu_text: "1 2 3 5 | 5 3 2 1 |",
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" width="680" height="170"><text x="20" y="35" font-size="18">Mock Jianpu</text><text x="20" y="95" font-size="30">1 2 3 5 | 5 3 2 1 |</text></svg>'
+      };
+    }
+
+    async function checkBackend() {
+      if (offlineOnly) {
+        setStatus("成功", "当前为离线演示模式，无需后端");
+        return;
+      }
+      setStatus("处理中", "检测后端连通性...");
+      try {
+        const res = await fetch(`${baseUrl()}/health`);
+        if (!res.ok) throw new Error("health non-200");
+        setStatus("成功", "后端连接正常");
+      } catch (e) {
+        setStatus("失败", "后端不可达，将使用模拟交互");
+      }
+    }
+
+    checkBtn.addEventListener("click", checkBackend);
+
+    uploadBtn.addEventListener("click", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return alert("请先选择文件");
+      setStatus("处理中", "正在处理上传文件...");
+      if (offlineOnly) {
+        render(mockResult("offline-upload"));
+        setStatus("成功", "离线演示结果已生成");
+        return;
+      }
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("denoise", denoiseInput.checked ? "true" : "false");
+        const res = await fetch(`${baseUrl()}/api/transcribe/upload`, { method: "POST", body: form });
+        if (!res.ok) throw new Error(await res.text());
+        render(await res.json());
+        setStatus("成功", "已生成最终简谱");
+      } catch (e) {
+        render(mockResult("mock-upload"));
+        setStatus("失败", "后端不可用，已展示模拟结果");
+      }
+    });
+
+    urlBtn.addEventListener("click", async () => {
+      const url = urlInput.value.trim();
+      if (!url) return alert("请输入链接");
+      setStatus("处理中", "正在处理链接...");
+      if (offlineOnly) {
+        render(mockResult("offline-url"));
+        setStatus("成功", "离线演示结果已生成");
+        return;
+      }
+      try {
+        const res = await fetch(`${baseUrl()}/api/transcribe/url`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        render(await res.json());
+        setStatus("成功", "链接转写完成");
+      } catch (e) {
+        render(mockResult("mock-url"));
+        setStatus("失败", "后端不可用，已展示模拟结果");
+      }
+    });
+
+    startRecBtn.addEventListener("click", async () => {
+      if (offlineOnly) {
+        render(mockResult("offline-realtime"));
+        setStatus("成功", "离线演示：实时识别模拟完成");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        ws = new WebSocket(wsUrl());
+        ws.binaryType = "arraybuffer";
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === "result" || msg.type === "partial") render(msg.data);
+          } catch (_) {}
+        };
+        mediaRecorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+        mediaRecorder.ondataavailable = async (event) => {
+          if (event.data && event.data.size > 0 && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(await event.data.arrayBuffer());
+          }
+        };
+        mediaRecorder.start(250);
+        startRecBtn.disabled = true;
+        stopRecBtn.disabled = false;
+        setStatus("处理中", "实时录音中...");
+      } catch (e) {
+        render(mockResult("mock-realtime"));
+        setStatus("失败", "实时录音不可用，已展示模拟结果");
+      }
+    });
+
+    stopRecBtn.addEventListener("click", () => {
+      if (mediaRecorder) mediaRecorder.stop();
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send("finalize");
+      startRecBtn.disabled = false;
+      stopRecBtn.disabled = true;
+      setStatus("处理中", "正在生成最终结果...");
+    });
+
+    function renderGuide() {
+      const item = guideSteps[guideStep];
+      guideTitle.textContent = item.t;
+      guideText.textContent = item.d;
+      guidePrevBtn.disabled = guideStep === 0;
+      guideNextBtn.textContent = guideStep === guideSteps.length - 1 ? "完成" : "下一步";
+    }
+
+    themeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("dark");
+      setStatus("空闲中", document.body.classList.contains("dark") ? "已切换深色主题" : "已切换浅色主题");
+    });
+    offlineBtn.addEventListener("click", () => {
+      offlineOnly = !offlineOnly;
+      offlineBtn.textContent = `离线演示：${offlineOnly ? "开启" : "关闭"}`;
+      setStatus("空闲中", offlineOnly ? "离线演示已开启" : "离线演示已关闭");
+    });
+    guideBtn.addEventListener("click", () => {
+      guideStep = 0;
+      renderGuide();
+      guideModal.classList.add("show");
+    });
+    guidePrevBtn.addEventListener("click", () => {
+      guideStep = Math.max(0, guideStep - 1);
+      renderGuide();
+    });
+    guideNextBtn.addEventListener("click", () => {
+      if (guideStep >= guideSteps.length - 1) {
+        guideModal.classList.remove("show");
+        return;
+      }
+      guideStep += 1;
+      renderGuide();
+    });
+    guideCloseBtn.addEventListener("click", () => guideModal.classList.remove("show"));
+
+    setStatus("空闲中", "你可以先点“检测连接”");
+  </script>
+</body>
+</html>

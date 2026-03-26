@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>音乐转简谱 MVP</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <h1>音乐转简谱</h1>
+      <p class="hint">上传视频/音频或实时录音，自动识别钢琴单旋律并生成初学者简谱。</p>
+      <div class="status-bar">
+        <span id="statusBadge" class="badge idle">空闲中</span>
+        <span id="statusText">等待输入</span>
+      </div>
+    </header>
+
+    <section class="layout">
+      <aside class="left-panel">
+        <section class="card">
+          <h2>1) 文件上传</h2>
+          <input id="fileInput" type="file" accept="audio/*,video/*" />
+          <label class="inline"><input id="denoiseInput" type="checkbox" /> 降噪预处理</label>
+          <button id="uploadBtn">开始转写</button>
+        </section>
+
+        <section class="card">
+          <h2>2) 视频链接</h2>
+          <input id="urlInput" type="url" placeholder="https://www.youtube.com/watch?v=..." />
+          <button id="urlBtn">链接转写</button>
+        </section>
+
+        <section class="card">
+          <h2>3) 实时录音</h2>
+          <p class="hint">录音中会持续返回临时结果，停止后输出最终结果。</p>
+          <div class="row">
+            <button id="startRecBtn">开始录音</button>
+            <button id="stopRecBtn" disabled>停止并识别</button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="right-panel">
+        <section class="card result-card">
+          <div class="result-header">
+            <h2>识别结果</h2>
+            <button id="downloadSvgBtn" disabled>导出 SVG</button>
+          </div>
+          <pre id="meta"></pre>
+          <label class="field-title">简谱文本</label>
+          <textarea id="jianpuText" rows="6" readonly></textarea>
+          <label class="field-title">简谱预览</label>
+          <div id="svgWrap"></div>
+        </section>
+      </section>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
+

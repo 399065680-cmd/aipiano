@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+python-multipart
+websockets
+ffmpeg-python
+yt-dlp
+basic-pitch
+librosa
+pretty_midi
+music21
+numpy
+scipy
+noisereduce
